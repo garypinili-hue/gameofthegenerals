@@ -1,0 +1,70 @@
+# Game of the Generals — Salpakan
+
+Static, no-build website for the Filipino board game. Four files carry everything:
+
+- `index.html` — page structure and copy (hero, play, rules, ranks, history, strategy).
+- `styles.css` — all styling: ink/paper/brass "field dossier" theme, responsive board, overlays.
+- `game.js` — the playable 9×8 hidden-rank engine and UI in one IIFE.
+- `server.py` — dependency-free static server plus the room API used by two-device play.
+
+## Run
+
+```bash
+python3 server.py
+```
+
+Serves on port 12000 (override with `PORT`). Plain `python3 -m http.server` still serves the
+one-device game, but the "2 devices" mode needs `server.py`.
+
+## Play modes
+
+- **1 device** — hot-seat pass-and-play; the engine runs in the browser.
+- **2 devices** — one player creates a four-character room, the other opens the invite link or
+  enters the code. Moves post to `server.py`, which referees and returns a per-player view with
+  the opponent's ranks stripped. Browsers poll for changes with a 20-second long poll.
+
+## Deployment phase
+
+Both modes open in `phase: 'setup'`. Each player freely rearranges the 21 pieces inside their own
+three rows (rows 5–7 for South, 0–2 for North): tap two pieces to swap, or a piece then an empty
+square to slide it. `Ready` locks that line. In local play the device passes to the other player
+between lines; in a room each client debounces its line to `POST /api/rooms/:code/setup` and then
+calls `POST /api/rooms/:code/ready`. The server validates the placement against the exact 21-piece
+army, redacts enemy ranks as usual, and only flips to `phase: 'play'` when both lines are set.
+`Rematch` returns a room to deployment. Moves, resign and rematch are rejected during setup.
+
+## Game rules encoded
+
+- 21 pieces per side: five generals, seven officers, two spies, six privates, one flag.
+- Every piece moves one square orthogonally; no diagonals or jumping.
+- Higher rank wins a challenge; equal ranks remove both pieces.
+- Spy beats every officer but loses to a private; a private loses to everything except the spy and the flag.
+- Flag loses every challenge. Win by capturing the enemy flag or marching your own flag to the far edge.
+
+## Board and battle dressing
+
+- The board is a top-down plains field: layered grass/dirt gradients plus grain on `.board`, a
+  `minmax(0, 1fr)` 9×8 grid so every tile stays square, and a thin grid. Dirt deployment zones,
+  a dashed front line at the zone edges, and grass tufts/pebbles on the neutral rows are CSS
+  only. The board keeps `aspect-ratio: 9 / 8`; check square tiles after changing piece fonts.
+- Pieces render an SVG insignia above the rank word (`insignia()` / `.piece-icon`, `.piece-name`).
+  Insignia sizes use container queries against the square; check the smallest phone layout after
+  changing width or padding.
+- Challenges open a two-card `bout`: ~2 s of lunge/parry CSS, then the winner glow and loser
+  fall/`OUT` stamp. Both cards stay sealed (`RANK SEALED` star back, no rank name or insignia)
+  for the whole bout. The resolved tags switch from `Attacker`/`Defender` to `Winner`/`Loser`
+  (`Both fall` on a split), the verdict line states only the outcome, and the arbiter log records
+  only that outcome. `prefers-reduced-motion` settles instantly.
+- Every piece carries a `wins` count. The surviving piece increments it in local play and in
+  `Room.move`; the room view publishes wins even for hidden enemy pieces. The room battle payload
+  sends only each side, never a rank. With the Orders
+  `Battle stains` switch on, each win adds a rust splatter to the piece corner (max four).
+
+## Notes
+
+- `?debug=1` exposes `window.__gg` (state, remote, duel, render) for browser tests; it is not
+  loaded otherwise.
+- Tests live outside the repo (temporary `/tmp/ggtest3` here): `test.js` (local flow, square
+  tiles, verdict tags, stains toggle, split), `api_test.py` and `test_server.py` (room API and
+  engine, including wins), `remote_test.js` (two browsers, deployment, battle, stains, reload).
+- No dependencies and no build step; fonts come from Google Fonts with system fallbacks.

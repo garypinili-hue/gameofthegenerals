@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game of the Generals — Salpakan</title>
+  <meta name="description" content="Game of the Generals (Salpakan) — the Filipino war game of hidden ranks, bluff and memory. Play pass-and-play on one device or across two devices with a room code, and learn the rules and the chain of command.">
+  <meta name="theme-color" content="#0e120a">
+  <meta property="og:title" content="Game of the Generals — Salpakan">
+  <meta property="og:description" content="Twenty-one pieces. Hidden ranks. One flag. Play the Filipino war game in your browser.">
+  <meta property="og:type" content="website">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%2310140c'/%3E%3Cpath d='M12 3l2.5 6.2 6.5.4-5 4.1 1.7 6.3-5.7-3.5-5.7 3.5L7.9 13.7l-5-4.1 6.5-.4z' fill='%23c8a34a'/%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip" href="#play">Skip to the board</a>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="site-head">
+    <div class="head-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l2.6 6.9 7.4.4-5.8 4.6 2 7.1L12 16.7 5.8 20.6l2-7.1L2 8.9l7.4-.4z"/></svg>
+        <span class="brand-text">Game of the <b>Generals</b></span>
+      </a>
+      <nav class="head-nav" aria-label="Sections">
+        <a href="#play">Play</a>
+        <a href="#rules">Rules</a>
+        <a href="#ranks">Ranks</a>
+        <a href="#history">History</a>
+        <a href="#strategy">Strategy</a>
+      </nav>
+      <a class="btn btn--brass btn--sm head-cta" href="#play">Deploy</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-inner wrap">
+        <div class="hero-copy">
+          <p class="eyebrow eyebrow--light">Salpakan &middot; Manila &middot; 1970</p>
+          <h1 class="hero-title">
+            <span class="line">Game</span>
+            <span class="line line--out">of the</span>
+            <span class="line">Generals</span>
+          </h1>
+          <p class="hero-lede">Twenty-one pieces. Hidden ranks. One flag. A Filipino war game of bluff, memory and nerve &mdash; now playable in your browser.</p>
+          <div class="hero-actions">
+            <a class="btn btn--brass" href="#play">Take command</a>
+            <a class="btn btn--ghost" href="#rules">Read the rules</a>
+          </div>
+          <dl class="hero-meta">
+            <div><dt>Players</dt><dd>2</dd></div>
+            <div><dt>Length</dt><dd>30&ndash;90 min</dd></div>
+            <div><dt>Pieces</dt><dd>21 each</dd></div>
+            <div><dt>Board</dt><dd>9 &times; 8</dd></div>
+          </dl>
+        </div>
+        <div class="hero-board-wrap" aria-hidden="true">
+          <div class="stamp"><span>Classified</span><em>Field Manual</em></div>
+          <div class="hero-board" id="heroBoard"></div>
+          <p class="hero-board-note">FIG. 1 &mdash; Deployment of forces, three rows deep.</p>
+        </div>
+      </div>
+      <div class="scroll-hint" aria-hidden="true"><span></span>Scroll</div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <div class="ticker-group">
+          <span>Salpakan</span><i>&#9733;</i><span>Hidden ranks</span><i>&#9733;</i><span>One flag</span><i>&#9733;</i><span>21 pieces a side</span><i>&#9733;</i><span>No dice</span><i>&#9733;</i><span>Pure bluff</span><i>&#9733;</i>
+        </div>
+        <div class="ticker-group">
+          <span>Salpakan</span><i>&#9733;</i><span>Hidden ranks</span><i>&#9733;</i><span>One flag</span><i>&#9733;</i><span>21 pieces a side</span><i>&#9733;</i><span>No dice</span><i>&#9733;</i><span>Pure bluff</span><i>&#9733;</i>
+        </div>
+      </div>
+    </div>
+
+    <section class="section section--ink play" id="play">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">02 &mdash; Field test</p>
+          <h2>Play the board</h2>
+          <p class="section-lede">Two players, one screen, or two screens in one room. Your pieces stay face-up; the enemy stays face-down &mdash; no peeking.</p>
+        </div>
+
+        <div class="mode-bar reveal" role="tablist" aria-label="Play mode">
+          <button class="mode-btn is-active" type="button" data-mode="local" role="tab" aria-selected="true">
+            <span class="mode-glyph" aria-hidden="true">&#9673;</span>
+            <span class="mode-copy"><b>1 device</b><em>Pass and play</em></span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="remote" role="tab" aria-selected="false">
+            <span class="mode-glyph" aria-hidden="true">&#9673;&#9673;</span>
+            <span class="mode-copy"><b>2 devices</b><em>Room code</em></span>
+          </button>
+        </div>
+
+        <noscript><p class="rules-note">The playable board needs JavaScript. The rules, ranks and history below work without it.</p></noscript>
+
+        <div class="play-grid">
+          <div class="board-card reveal" id="boardCard">
+            <div class="board-top">
+              <div class="turn" id="turnChip">
+                <span class="turn-dot" id="turnDot"></span>
+                <span class="turn-label" id="turnLabel" aria-live="polite">Army of the South</span>
+                <span class="turn-sub">to move</span>
+              </div>
+              <div class="tally">
+                <span class="tally-item tally--south"><b id="countSouth">21</b> South</span>
+                <span class="tally-item tally--north"><b id="countNorth">21</b> North</span>
+              </div>
+            </div>
+            <div class="deploy-bar" id="deployBar" hidden>
+              <div class="deploy-copy">
+                <b>Your line</b>
+                <span id="deployText">Arrange your 21 pieces in your three rows.</span>
+              </div>
+              <div class="deploy-actions">
+                <button class="btn btn--ghost btn--sm" id="shuffleLine" type="button">Shuffle</button>
+                <button class="btn btn--brass btn--sm" id="readyLine" type="button">Ready</button>
+              </div>
+            </div>
+            <div class="board-frame">
+              <div class="board" id="board" role="group" aria-label="Game of the Generals board, nine files by eight ranks"></div>
+              <div class="files" id="files" aria-hidden="true"></div>
+            </div>
+            <p class="board-hint" id="boardHint">Select one of your pieces, then a highlighted square.</p>
+          </div>
+
+          <div class="lobby-card reveal" id="lobbyCard">
+            <p class="eyebrow">Two devices</p>
+            <h3 id="lobbyTitle">Open a room</h3>
+            <p class="lobby-lede" id="lobbyLede">Create a room and share the four-character code, or join one your opponent has opened.</p>
+
+            <div class="lobby-actions" id="lobbyActions">
+              <button class="btn btn--brass" id="createRoom" type="button">Create room</button>
+              <div class="join-row">
+                <label class="join-label" for="joinCode">Room code</label>
+                <div class="join-input">
+                  <input id="joinCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="----" aria-label="Four-character room code">
+                  <button class="btn btn--ghost" id="joinRoom" type="button">Join</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lobby-wait" id="roomWait" hidden>
+              <p class="lobby-wait-label">Your room code</p>
+              <p class="lobby-code" id="waitCode">----</p>
+              <p class="lobby-wait-copy" id="waitCopy">Waiting for the second player to join&hellip;</p>
+              <div class="lobby-wait-actions">
+                <button class="btn btn--ghost btn--sm" id="copyWaitLink" type="button">Copy invite link</button>
+                <button class="btn btn--ghost btn--sm" id="cancelRoom" type="button">Cancel room</button>
+              </div>
+            </div>
+
+            <p class="lobby-status" id="lobbyStatus" role="status"></p>
+            <p class="lobby-foot">Both devices must be able to reach this site. Ranks are resolved on the server, so neither browser ever receives the enemy&rsquo;s ranks.</p>
+          </div>
+
+          <aside class="side reveal">
+            <div class="panel remote-only" id="roomPanel">
+              <h3>Room</h3>
+              <p class="room-code" id="roomCodeText">&mdash;</p>
+              <p class="room-meta" id="roomMeta">Not connected</p>
+              <p class="room-opponent" id="roomOpponent">Waiting for the other player&hellip;</p>
+              <div class="controls">
+                <button class="btn btn--ghost btn--sm" id="copyRoomLink" type="button">Copy link</button>
+                <button class="btn btn--ghost btn--sm" id="leaveRoom" type="button">Leave</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Orders</h3>
+              <p class="setup-note">Both armies arrange inside their own three rows. Ready locks your line &mdash; the enemy sees only the backs.</p>
+              <div class="controls local-only play-only">
+                <button class="btn btn--brass btn--sm" id="newGame" type="button">New game</button>
+                <button class="btn btn--ghost btn--sm" id="undo" type="button">Undo</button>
+                <button class="btn btn--ghost btn--sm" id="resign" type="button">Resign</button>
+              </div>
+              <div class="controls remote-only play-only">
+                <button class="btn btn--ghost btn--sm" id="remoteResign" type="button">Resign</button>
+                <button class="btn btn--brass btn--sm" id="rematch" type="button">Rematch</button>
+              </div>
+              <label class="switch local-only">
+                <input type="checkbox" id="arbiterToggle">
+                <span>Arbiter view &mdash; reveal every rank</span>
+              </label>
+              <label class="switch local-only">
+                <input type="checkbox" id="privacyToggle" checked>
+                <span>Pass-and-play privacy screen</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="stainToggle" checked>
+                <span>Battle stains &mdash; mark pieces that have won a bout</span>
+              </label>
+              <p class="remote-only room-status" id="roomStatus">Not connected</p>
+            </div>
+            <div class="panel panel--log">
+              <h3>Arbiter&rsquo;s log</h3>
+              <ol class="log" id="log"></ol>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--paper rules" id="rules">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">03 &mdash; Standing orders</p>
+          <h2>How the war is fought</h2>
+          <p class="section-lede">The rules are short. The game is not. Every piece moves the same; only rank decides who walks away.</p>
+        </div>
+
+        <div class="rules-grid">
+          <div class="rules-list">
+            <article class="rule reveal">
+              <span class="rule-num">01</span>
+              <div>
+                <h3>Muster</h3>
+                <p>Each army fields 21 pieces: five generals, seven officers, two spies, six privates and one flag. Both armies muster inside their nearest three rows &mdash; 27 squares to hide 21 pieces. Arrange them freely, then Ready locks the line.</p>
+              </div>
+            </article>
+            <article class="rule reveal">
+              <span class="rule-num">02</span>
+              <div>
+                <h3>Movement</h3>
+                <p>Every piece moves exactly alike: one square up, down, left or right. No diagonals, no jumping, no special moves. A five-star general is no faster than a private.</p>
+              </div>
+            </article>
+            <article class="rule reveal">
+              <span class="rule-num">03</span>
+              <div>
+                <h3>The challenge</h3>
+                <p>To attack, move onto the enemy&rsquo;s square. An arbiter compares the hidden ranks. The higher rank survives and takes the square; the lower is removed. Equal ranks both fall &mdash; a &ldquo;split&rdquo;.</p>
+              </div>
+            </article>
+            <article class="rule reveal">
+              <span class="rule-num">04</span>
+              <div>
+                <h3>The spies</h3>
+                <p>A spy eliminates every officer, the five-star general included. Only a private can kill a spy. The private, in turn, falls to everything except the spy and the flag.</p>
+              </div>
+            </article>
+            <article class="rule reveal">
+              <span class="rule-num">05</span>
+              <div>
+                <h3>The flag</h3>
+                <p>The flag loses every challenge, so it must be hidden among your ranks and shielded. Any piece can capture it &mdash; even a flag attacking a flag. Lose the flag and the war is over.</p>
+              </div>
+            </article>
+            <article class="rule reveal">
+              <span class="rule-num">06</span>
+              <div>
+                <h3>Victory</h3>
+                <p>Win by capturing the enemy flag, or by marching your own flag to the far edge of the board. If an army has no legal move, its turn passes; if both are stuck, the game is a draw.</p>
+              </div>
+            </article>
+            <p class="rules-note">In a physical game a third person &mdash; the arbiter &mdash; settles each challenge without showing ranks to the opponent. On this board, the computer is the arbiter.</p>
+          </div>
+
+          <aside class="ladder-card reveal" id="ranks">
+            <div class="ladder-head">
+              <h3>The chain of command</h3>
+              <p>Highest at the top. Each officer defeats every rank below it. Two ranks break the ladder &mdash; read the notes in red.</p>
+            </div>
+            <ol class="ladder" id="ladder"></ol>
+            <div class="ladder-foot">
+              <span class="key key--split"></span> Equal ranks split &mdash; both pieces leave the board.
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--ink history" id="history">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">04 &mdash; Provenance</p>
+          <h2>A game made in Manila</h2>
+          <p class="section-lede">Long before online ladders, Salpakan was played on classroom desks with pieces cut from cardboard and bottle caps.</p>
+        </div>
+
+        <div class="history-grid">
+          <div class="timeline">
+            <article class="tl-item reveal">
+              <span class="tl-year">1970</span>
+              <div class="tl-body">
+                <h3>Born in Manila</h3>
+                <p>Sofronio H. Pasola Jr. designs the game and gives it the Filipino name <em>Salpakan</em> &mdash; from <em>salpakan</em>, to strike or attack. Its pieces borrow the insignia of the Philippine Army.</p>
+              </div>
+            </article>
+            <article class="tl-item reveal">
+              <span class="tl-year">1970s</span>
+              <div class="tl-body">
+                <h3>Word of mouth</h3>
+                <p>The game spreads through schools, barracks and neighbourhoods. A board is easy to draw and a set is easy to improvise, which helps it travel.</p>
+              </div>
+            </article>
+            <article class="tl-item reveal">
+              <span class="tl-year">1980s</span>
+              <div class="tl-body">
+                <h3>Into the classroom</h3>
+                <p>Teachers adopt Salpakan as a lesson in strategy, memory and sportsmanship. For a generation of Filipino students it is the first board game they learn to play well.</p>
+              </div>
+            </article>
+            <article class="tl-item reveal">
+              <span class="tl-year">Today</span>
+              <div class="tl-body">
+                <h3>Still in the field</h3>
+                <p>Played across the Filipino diaspora and now online, it remains one of the country&rsquo;s best-known homegrown games &mdash; proof that a good bluff never ages.</p>
+              </div>
+            </article>
+          </div>
+
+          <aside class="dossier reveal">
+            <p class="dossier-kicker">Dossier</p>
+            <h3>Salpakan</h3>
+            <dl>
+              <div><dt>Designer</dt><dd>Sofronio H. Pasola Jr.</dd></div>
+              <div><dt>Origin</dt><dd>Manila, Philippines</dd></div>
+              <div><dt>First published</dt><dd>1970</dd></div>
+              <div><dt>Players</dt><dd>2, plus an arbiter</dd></div>
+              <div><dt>Board</dt><dd>9 files &times; 8 ranks</dd></div>
+              <div><dt>Forces</dt><dd>21 pieces a side</dd></div>
+              <div><dt>Chance</dt><dd>None</dd></div>
+              <div><dt>Skills</dt><dd>Bluff, memory, deduction</dd></div>
+            </dl>
+            <p class="dossier-stamp">No dice<br>No luck</p>
+          </aside>
+        </div>
+
+        <p class="field-note reveal"><span>Field note</span> You are not fighting the pieces in front of you. You are fighting what your opponent believes they are.</p>
+      </div>
+    </section>
+
+    <section class="section section--paper strategy" id="strategy">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">05 &mdash; Tactics</p>
+          <h2>Six habits of a winning general</h2>
+          <p class="section-lede">Ranks are hidden, so every game is an argument about information. These are the arguments worth winning.</p>
+        </div>
+
+        <div class="strategy-grid">
+          <article class="strat reveal">
+            <span class="strat-num">01</span>
+            <h3>Bluff the flag</h3>
+            <p>A lone private creeping down the flank looks exactly like a flag making a run. Sell the bluff and make them commit a general to chasing it.</p>
+          </article>
+          <article class="strat reveal">
+            <span class="strat-num">02</span>
+            <h3>Screen with privates</h3>
+            <p>Privates are cheap and expendable. Push them forward first to soak challenges and map out where the officers are.</p>
+          </article>
+          <article class="strat reveal">
+            <span class="strat-num">03</span>
+            <h3>Hunt the spies</h3>
+            <p>Every army has only two spies. Trade a private for one and the enemy&rsquo;s only answer to your generals is gone.</p>
+          </article>
+          <article class="strat reveal">
+            <span class="strat-num">04</span>
+            <h3>Count the ranks</h3>
+            <p>One of each officer, six privates. Every challenge you survive tells you what is missing from the enemy&rsquo;s order of battle.</p>
+          </article>
+          <article class="strat reveal">
+            <span class="strat-num">05</span>
+            <h3>Clear the lane</h3>
+            <p>A flag needs a corridor, not a battle. Push two pieces wide, keep the middle honest, and the far row opens.</p>
+          </article>
+          <article class="strat reveal">
+            <span class="strat-num">06</span>
+            <h3>Read the body</h3>
+            <p>Watch which piece your opponent protects and which one they feed to you. The one they hide is the one worth hunting.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-grid">
+      <div class="foot-brand">
+        <svg class="brand-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l2.6 6.9 7.4.4-5.8 4.6 2 7.1L12 16.7 5.8 20.6l2-7.1L2 8.9l7.4-.4z"/></svg>
+        <p>Game of the Generals<br><span>Salpakan</span></p>
+      </div>
+      <nav class="foot-nav" aria-label="Footer">
+        <a href="#play">Play</a>
+        <a href="#rules">Rules</a>
+        <a href="#ranks">Ranks</a>
+        <a href="#history">History</a>
+        <a href="#strategy">Strategy</a>
+      </nav>
+      <p class="foot-note">A fan-made tribute. <em>Game of the Generals</em> was created by Sofronio H. Pasola Jr. in 1970. No affiliation with the designer or publishers.</p>
+    </div>
+  </footer>
+
+  <div class="overlay battle-overlay" id="battleOverlay" hidden>
+    <div class="battle-card" role="dialog" aria-modal="true" aria-labelledby="battleTitle">
+      <p class="battle-kicker" id="battleSquare">Challenge</p>
+      <h2 class="battle-title" id="battleTitle">Rank comparison</h2>
+      <div class="duel">
+        <div class="duel-side" id="duelA">
+          <span class="duel-tag">Attacker</span>
+          <div class="duel-piece">
+            <span class="duel-icon" aria-hidden="true"></span>
+            <span class="name"></span>
+            <span class="duel-stamp" aria-hidden="true">OUT</span>
+          </div>
+        </div>
+        <span class="vs">vs</span>
+        <span class="clash" aria-hidden="true"></span>
+        <div class="duel-side" id="duelB">
+          <span class="duel-tag">Defender</span>
+          <div class="duel-piece">
+            <span class="duel-icon" aria-hidden="true"></span>
+            <span class="name"></span>
+            <span class="duel-stamp" aria-hidden="true">OUT</span>
+          </div>
+        </div>
+      </div>
+      <p class="battle-result" id="battleResult"></p>
+      <button class="btn btn--brass is-hidden" id="battleContinue" type="button">Continue</button>
+    </div>
+  </div>
+
+  <div class="overlay pass-overlay" id="passOverlay" hidden>
+    <div class="pass-card" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+      <p class="pass-kicker">Eyes only</p>
+      <h2 id="passTitle">Army of the North</h2>
+      <p class="pass-body" id="passBody">Hand the device to your opponent. The board is covered until they are ready.</p>
+      <button class="btn btn--brass" id="passReady" type="button">I am ready</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
