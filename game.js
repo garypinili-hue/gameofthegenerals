@@ -102,12 +102,11 @@
   const countNorth = $('#countNorth');
   const hintEl = $('#boardHint');
   const undoBtn = $('#undo');
-  const battleOverlay = $('#battleOverlay');
-  const battleSquare = $('#battleSquare');
-  const battleResult = $('#battleResult');
-  const battleContinue = $('#battleContinue');
-  const duelA = $('#duelA');
-  const duelB = $('#duelB');
+  const nameSouthInput = $('#nameSouth');
+  const nameNorthInput = $('#nameNorth');
+  const tallySouth = $('#tallySouth');
+  const tallyNorth = $('#tallyNorth');
+  const nameHint = $('#nameHint');
   const passOverlay = $('#passOverlay');
   const passTitle = $('#passTitle');
   const passBody = $('#passBody');
@@ -146,6 +145,7 @@
   const state = {
     mode: MODE_LOCAL,
     mySide: SOUTH,
+    names: loadNames(),
     phase: 'setup',
     setupSide: SOUTH,
     ready: { south: false, north: false },
@@ -161,6 +161,7 @@
     arbiter: false,
     stains: true,
     busy: false,
+    bouting: false,
     notice: ''
   };
 
@@ -177,10 +178,74 @@
   };
 
   const other = (side) => (side === SOUTH ? NORTH : SOUTH);
-  const sideName = (side) => (side === SOUTH ? 'Army of the South' : 'Army of the North');
-  const sideShort = (side) => (side === SOUTH ? 'South' : 'North');
+  const sideName = (side) => state.names[side] || (side === SOUTH ? 'South' : 'North');
+  const sideShort = (side) => sideName(side);
   const squareName = (r, c) => `${FILES[c]}${ROWS - r}`;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function cleanName(value) {
+    return String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18);
+  }
+
+  function loadNames() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('gg.names') || '{}');
+      return {
+        south: cleanName(saved.south) || 'South',
+        north: cleanName(saved.north) || 'North'
+      };
+    } catch (err) {
+      return { south: 'South', north: 'North' };
+    }
+  }
+
+  function saveNames() {
+    try { localStorage.setItem('gg.names', JSON.stringify(state.names)); } catch (err) { /* storage is optional */ }
+  }
+
+  function renderNames() {
+    if (nameSouthInput && document.activeElement !== nameSouthInput) nameSouthInput.value = state.names.south;
+    if (nameNorthInput && document.activeElement !== nameNorthInput) nameNorthInput.value = state.names.north;
+    if (tallySouth) tallySouth.textContent = state.names.south;
+    if (tallyNorth) tallyNorth.textContent = state.names.north;
+  }
+
+  function applyName(side, value, sync) {
+    state.names[side] = cleanName(value) || (side === SOUTH ? 'South' : 'North');
+    saveNames();
+    renderNames();
+    renderStatus();
+    if (sync) queueRemoteName(state.names[side]);
+  }
+
+  let nameTimer = null;
+  function queueRemoteName(name) {
+    if (!remote.active) return;
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(() => sendRemoteName(name), 350);
+  }
+
+  async function sendRemoteName(name) {
+    if (!remote.active) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/name`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: remote.token, name })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.names) {
+        state.names = {
+          south: cleanName(data.names.south) || 'South',
+          north: cleanName(data.names.north) || 'North'
+        };
+        renderNames();
+        renderStatus();
+      }
+    } catch (err) { /* the poll will reconcile */ }
+  }
+
   const activeSide = () => {
     if (state.mode === MODE_REMOTE) return state.mySide;
     return state.phase === 'setup' ? state.setupSide : state.turn;
@@ -205,10 +270,10 @@
     state.history = [];
     state.lastMove = null;
     state.busy = false;
+    state.bouting = false;
     state.notice = '';
-    addLog('system', 'Deployment. Army of the South arranges its line first.');
+    addLog('system', `Deployment. ${sideName(SOUTH)} arranges its line first.`);
     hidePass();
-    hideBattle();
     setPhaseUI();
     render();
   }
@@ -341,13 +406,13 @@
         render();
       };
       if (state.privacy && !state.arbiter) {
-        showPass('Army of the North', 'The South is set. Pass the device to the North, then arrange your own line.', advance);
+        showPass(sideName(NORTH), `${sideName(SOUTH)} is set. Pass the device to ${sideName(NORTH)}, then arrange your own line.`, advance);
       } else {
         advance();
       }
     } else {
       if (state.privacy && !state.arbiter) {
-        showPass('Army of the South', 'Both lines are set. Pass the device back to the South to open the war.', startPlay);
+        showPass(sideName(SOUTH), `Both lines are set. Pass the device back to ${sideName(SOUTH)} to open the war.`, startPlay);
       } else {
         startPlay();
       }
@@ -362,7 +427,7 @@
     state.busy = false;
     state.lastMove = null;
     state.notice = '';
-    addLog('system', 'Both lines are set. Army of the South opens the war.');
+    addLog('system', `Both lines are set. ${sideName(SOUTH)} opens the war.`);
     setPhaseUI();
     render();
   }
@@ -468,9 +533,10 @@
     }
 
     state.busy = true;
+    state.bouting = true;
     render();
     const outcome = duel(attacker, defender);
-    await showBattle(attacker, defender, outcome, squareName(tr, tc));
+    await playBout(attacker, defender, outcome, [sr, sc], [tr, tc]);
 
     state.lastMove = { from: [sr, sc], to: [tr, tc] };
     const attackerDies = outcome.aDies;
@@ -487,6 +553,7 @@
 
     addLog(attacker.side, battleVerdict(outcome));
     state.busy = false;
+    state.bouting = false;
     render();
 
     if (defender.rank === 'flag' && defenderDies) {
@@ -546,6 +613,7 @@
     setPhaseUI();
     renderBoard();
     renderStatus();
+    renderNames();
     renderLog();
     undoBtn.disabled = state.over || state.history.length === 0 || state.busy;
   }
@@ -668,7 +736,7 @@
     const myReady = Boolean(state.ready[side]);
     if (state.phase === 'setup') {
       turnLabel.textContent = 'Deployment';
-      sub.textContent = `${sideShort(side)} line`;
+      sub.textContent = `${sideName(side)}'s line`;
       const both = remote.players.south && remote.players.north;
       if (state.mode === MODE_REMOTE && !both) {
         hintEl.textContent = 'Waiting for the second player to join the room\u2026';
@@ -706,6 +774,8 @@
         hintEl.textContent = 'Waiting for the second player to join the room\u2026';
       } else if (state.notice) {
         hintEl.textContent = state.notice;
+      } else if (state.bouting) {
+        hintEl.textContent = 'The arbiter is resolving the challenge\u2026';
       } else if (state.busy) {
         hintEl.textContent = 'Sending your order\u2026';
       } else if (state.turn !== state.mySide) {
@@ -818,112 +888,66 @@
   boardEl.addEventListener('click', onBoardClick);
 
   /* ------------------------------------------------------------
-     Battle overlay
+     On-board bout
      ------------------------------------------------------------ */
-  function fillDuelCard(container, piece, tag) {
-    container.className = 'duel-side';
-    container.querySelector('.duel-tag').textContent = tag;
-    const card = container.querySelector('.duel-piece');
-    card.className = `duel-piece ${piece.side} sealed`;
-    card.querySelector('.duel-icon').innerHTML = BACK_MARK;
-    card.querySelector('.name').textContent = 'Rank sealed';
-  }
-
   function battleVerdict(outcome) {
     if (outcome.aDies && outcome.bDies) return 'Both pieces fall \u2014 the square is left empty.';
     if (outcome.aDies) return 'Defender wins \u2014 the attacker is removed.';
     return 'Attacker wins \u2014 the defender is removed.';
   }
 
-  function showBattle(attacker, defender, outcome, squareLabel) {
-    fillDuelCard(duelA, attacker, 'Attacker');
-    fillDuelCard(duelB, defender, 'Defender');
+  function playBout(attacker, defender, outcome, from, to) {
+    const [fr, fc] = Array.isArray(from) ? from : [];
+    const [tr, tc] = Array.isArray(to) ? to : [];
+    const fromSq = boardEl.querySelector(`.sq[data-r="${fr}"][data-c="${fc}"]`);
+    const toSq = boardEl.querySelector(`.sq[data-r="${tr}"][data-c="${tc}"]`);
+    const aEl = fromSq && fromSq.querySelector('.piece');
+    const dEl = toSq && toSq.querySelector('.piece');
+    if (!aEl || !dEl || fr == null || tr == null) return Promise.resolve();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
 
-    const verdict = battleVerdict(outcome);
-    battleSquare.textContent = `Challenge at ${squareLabel}`;
-    battleTitle.textContent = 'Challenge';
-    battleResult.textContent = 'The challenge is joined \u2014 steel finds its answer\u2026';
-    battleResult.classList.add('is-waiting');
-    battleResult.classList.remove('in');
-    battleOverlay.classList.remove('is-bouting', 'is-resolved');
-    battleContinue.classList.add('is-hidden');
-    battleContinue.disabled = true;
-    battleOverlay.hidden = false;
-    boardEl.classList.add('is-locked');
+    const dx = tc - fc;
+    const dy = tr - fr;
+    for (const el of [aEl, dEl]) {
+      el.style.setProperty('--bx', dx);
+      el.style.setProperty('--by', dy);
+    }
+    boardEl.classList.add('is-bouting');
+    fromSq.classList.add('is-bout-from');
+    toSq.classList.add('is-bout-to');
+    aEl.classList.add('is-attacker');
+    dEl.classList.add('is-defender');
 
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    void battleOverlay.offsetWidth;
+    const spark = document.createElement('span');
+    spark.className = 'bout-spark';
+    spark.setAttribute('aria-hidden', 'true');
+    toSq.appendChild(spark);
 
-    return new Promise((resolve) => {
-      let settled = false;
-
-      function finish() {
-        if (settled) return;
-        settled = true;
-        battleContinue.removeEventListener('click', finish);
-        document.removeEventListener('keydown', onKey);
-        hideBattle();
-        resolve();
+    const timer = window.setTimeout(() => {
+      if (outcome.aDies) aEl.classList.add('is-loser');
+      if (outcome.bDies) dEl.classList.add('is-loser');
+      if (!outcome.aDies && !outcome.bDies) {
+        aEl.classList.add('is-winner');
+        dEl.classList.add('is-winner');
+      } else if (!outcome.aDies) {
+        aEl.classList.add('is-winner');
+      } else if (!outcome.bDies) {
+        dEl.classList.add('is-winner');
       }
+    }, 380);
 
-      function onKey(e) {
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
-          e.preventDefault();
-          finish();
-        }
-      }
-
-      function verdictNow() {
-        battleOverlay.classList.remove('is-bouting');
-        battleOverlay.classList.add('is-resolved');
-        battleTitle.textContent = 'Verdict';
-
-        if (!outcome.aDies && outcome.bDies) duelA.classList.add('is-winner');
-        if (outcome.aDies && !outcome.bDies) duelB.classList.add('is-winner');
-        if (outcome.aDies && outcome.bDies) {
-          duelA.classList.add('is-loser');
-          duelB.classList.add('is-loser');
-        } else if (outcome.aDies) {
-          duelA.classList.add('is-loser');
-        } else if (outcome.bDies) {
-          duelB.classList.add('is-loser');
-        }
-
-        const tagA = duelA.querySelector('.duel-tag');
-        const tagB = duelB.querySelector('.duel-tag');
-        if (outcome.aDies && outcome.bDies) {
-          tagA.textContent = 'Both fall';
-          tagB.textContent = 'Both fall';
-        } else {
-          tagA.textContent = outcome.aDies ? 'Loser' : 'Winner';
-          tagB.textContent = outcome.bDies ? 'Loser' : 'Winner';
-        }
-
-        battleResult.textContent = verdict;
-        battleResult.classList.remove('is-waiting');
-        requestAnimationFrame(() => battleResult.classList.add('in'));
-        battleContinue.classList.remove('is-hidden');
-        battleContinue.disabled = false;
-        battleContinue.focus({ preventScroll: true });
-        battleContinue.addEventListener('click', finish);
-        document.addEventListener('keydown', onKey);
-      }
-
-      if (reduce) {
-        verdictNow();
-      } else {
-        battleOverlay.classList.add('is-bouting');
-        window.setTimeout(verdictNow, 2050);
+    return sleep(980).then(() => {
+      clearTimeout(timer);
+      spark.remove();
+      boardEl.classList.remove('is-bouting');
+      fromSq.classList.remove('is-bout-from');
+      toSq.classList.remove('is-bout-to');
+      for (const el of [aEl, dEl]) {
+        el.classList.remove('is-attacker', 'is-defender', 'is-loser', 'is-winner');
+        el.style.removeProperty('--bx');
+        el.style.removeProperty('--by');
       }
     });
-  }
-
-  function hideBattle() {
-    battleOverlay.hidden = true;
-    battleOverlay.classList.remove('is-bouting', 'is-resolved');
-    battleContinue.classList.add('is-hidden');
-    battleContinue.disabled = true;
-    boardEl.classList.remove('is-locked');
   }
 
   /* ------------------------------------------------------------
@@ -966,6 +990,15 @@
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
+    const remoteMode = state.mode === MODE_REMOTE;
+    if (nameSouthInput) nameSouthInput.disabled = remoteMode && state.mySide !== SOUTH;
+    if (nameNorthInput) nameNorthInput.disabled = remoteMode && state.mySide !== NORTH;
+    if (nameHint) {
+      nameHint.textContent = remoteMode
+        ? 'Your commander name syncs to the opponent. The other side is read-only.'
+        : 'Names appear in the turn banner, the log and the final result.';
+    }
+    renderNames();
   }
 
   function showLobby() {
@@ -992,12 +1025,13 @@
     if (!remote.active) return;
     const both = remote.players.south && remote.players.north;
     roomCodeText.textContent = remote.code || '\u2014';
-    roomMeta.textContent = remote.side ? `You are the ${sideName(remote.side)}` : 'Not connected';
+    roomMeta.textContent = remote.side ? `You command ${sideName(remote.side)}` : 'Not connected';
+    const foe = remote.side ? sideName(other(remote.side)) : 'Opponent';
     if (state.phase === 'setup') {
       const mine = Boolean(state.ready[remote.side]);
       const theirs = Boolean(state.ready[other(remote.side)]);
       roomOpponent.textContent = both
-        ? (theirs ? 'Opponent is ready.' : 'Opponent is deploying.')
+        ? (theirs ? `${foe} is ready.` : `${foe} is deploying.`)
         : 'Waiting for the other player\u2026';
       roomStatus.textContent = !both ? 'Waiting for opponent'
         : mine ? (theirs ? 'Both lines set' : 'Ready \u2014 waiting')
@@ -1005,7 +1039,7 @@
       roomStatus.classList.toggle('is-live', both && mine && theirs);
       return;
     }
-    roomOpponent.textContent = both ? 'Opponent connected.' : 'Waiting for the other player\u2026';
+    roomOpponent.textContent = both ? `${foe} connected.` : 'Waiting for the other player\u2026';
     roomStatus.textContent = both ? 'Live \u2014 server refereeing' : 'Waiting for opponent';
     roomStatus.classList.toggle('is-live', both);
   }
@@ -1057,6 +1091,13 @@
     updateModeUI();
     updateRemotePanel();
     await applyRemote(initial, false);
+    const preferred = loadNames()[side];
+    const defaultName = side === SOUTH ? 'South' : 'North';
+    if (preferred && preferred !== defaultName && state.names[side] === defaultName) {
+      state.names[side] = preferred;
+      renderNames();
+      queueRemoteName(preferred);
+    }
     if (remote.players.south && remote.players.north) {
       setConnected(true);
       showLobby();
@@ -1077,6 +1118,12 @@
     remote.version = Math.max(remote.version, data.version);
     remote.initialized = true;
     if (data.players) remote.players = data.players;
+    if (data.names) {
+      state.names = {
+        south: cleanName(data.names.south) || 'South',
+        north: cleanName(data.names.north) || 'North'
+      };
+    }
 
     const after = () => {
       state.board = data.board.map((row) => row.map((p) => (p ? { side: p.side, rank: p.rank, wins: p.wins || 0 } : null)));
@@ -1091,6 +1138,8 @@
       state.lastMove = data.lastMove || null;
       state.selected = null;
       state.busy = false;
+      state.bouting = false;
+      renderNames();
       updateRemotePanel();
       setConnected(Boolean(remote.players.south && remote.players.north));
       showLobby();
@@ -1103,12 +1152,14 @@
     }
 
     state.busy = true;
+    state.bouting = true;
     render();
-    return showBattle(
-      { side: battle.attacker.side, rank: battle.attacker.rank },
-      { side: battle.defender.side, rank: battle.defender.rank },
+    return playBout(
+      { side: battle.attacker.side },
+      { side: battle.defender.side },
       battle.outcome,
-      battle.square
+      battle.from,
+      battle.to
     ).then(after);
   }
 
@@ -1513,7 +1564,6 @@
     state.lastMove = snap.lastMove;
     state.selected = null;
     state.busy = false;
-    hideBattle();
     passOverlay.hidden = true;
     render();
   }
@@ -1666,6 +1716,23 @@
     }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
     items.forEach((el) => observer.observe(el));
   }
+
+  nameSouthInput.addEventListener('input', () => {
+    if (state.mode === MODE_REMOTE && state.mySide !== SOUTH) return;
+    applyName(SOUTH, nameSouthInput.value, state.mode === MODE_REMOTE);
+  });
+  nameSouthInput.addEventListener('blur', () => {
+    if (state.mode === MODE_REMOTE && state.mySide !== SOUTH) return;
+    applyName(SOUTH, nameSouthInput.value, state.mode === MODE_REMOTE);
+  });
+  nameNorthInput.addEventListener('input', () => {
+    if (state.mode === MODE_REMOTE && state.mySide !== NORTH) return;
+    applyName(NORTH, nameNorthInput.value, state.mode === MODE_REMOTE);
+  });
+  nameNorthInput.addEventListener('blur', () => {
+    if (state.mode === MODE_REMOTE && state.mySide !== NORTH) return;
+    applyName(NORTH, nameNorthInput.value, state.mode === MODE_REMOTE);
+  });
 
   /* ------------------------------------------------------------
      Boot

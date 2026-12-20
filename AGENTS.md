@@ -23,6 +23,14 @@ one-device game, but the "2 devices" mode needs `server.py`.
   enters the code. Moves post to `server.py`, which referees and returns a per-player view with
   the opponent's ranks stripped. Browsers poll for changes with a 20-second long poll.
 
+## Commander names
+
+- Local names live in `state.names` and `localStorage["gg.names"]`; the Commander panel edits both.
+- Remote names are stored on the room (`Room.names`), returned in every view, and changed with
+  `POST /api/rooms/<code>/name`. The client debounces the edit, sends it with the room token, and
+  only enables the player's own input. Server log lines use the room's display names.
+- `sideName()` is the single display helper; do not hardcode "Army of the South" in new UI copy.
+
 ## Deployment phase
 
 Both modes open in `phase: 'setup'`. Each player freely rearranges the 21 pieces inside their own
@@ -50,11 +58,12 @@ army, redacts enemy ranks as usual, and only flips to `phase: 'play'` when both 
 - Pieces render an SVG insignia above the rank word (`insignia()` / `.piece-icon`, `.piece-name`).
   Insignia sizes use container queries against the square; check the smallest phone layout after
   changing width or padding.
-- Challenges open a two-card `bout`: ~2 s of lunge/parry CSS, then the winner glow and loser
-  fall/`OUT` stamp. Both cards stay sealed (`RANK SEALED` star back, no rank name or insignia)
-  for the whole bout. The resolved tags switch from `Attacker`/`Defender` to `Winner`/`Loser`
-  (`Both fall` on a split), the verdict line states only the outcome, and the arbiter log records
-  only that outcome. `prefers-reduced-motion` settles instantly.
+- Challenges play out on the board (`playBout()`), not in a modal. The attacker lunges, the
+  defender braces, a spark/ring flashes at the target, and the loser fades before the server or
+  local board applies the outcome. The battle payload carries `from`/`to` so remote clients can
+  animate the same squares. Both pieces keep their existing face-up/face-down treatment; no rank
+  is revealed by the bout. The arbiter log records only the outcome (attacker wins, defender wins,
+  both fall); `prefers-reduced-motion` settles instantly.
 - Every piece carries a `wins` count. The surviving piece increments it in local play and in
   `Room.move`; the room view publishes wins even for hidden enemy pieces. The room battle payload
   sends only each side, never a rank. With the Orders

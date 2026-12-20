@@ -2,6 +2,7 @@
 
 A playable 9×8 hidden-rank Filipino war game. Pass-and-play on one device, or
 two-device rooms with a four-character code and a server-refereed board.
+Battles play out on the board itself, and both commanders can set their names.
 
 ## Run locally
 
@@ -13,11 +14,17 @@ Open <http://127.0.0.1:12000>. No build step and no dependencies.
 
 ## Deploy free
 
-The app is one Python process: it serves the static site and the room API.
-[Render](https://render.com) can host it on a free permanent `*.onrender.com`
-address with `render.yaml`.
+The static site is published with GitHub Pages:
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/garypinili-hue/game-of-the-generals)
+<https://garypinili-hue.github.io/gameofthegenerals/>
 
-The free instance sleeps after inactivity, so the first open can take about a
-minute to wake. A `Dockerfile` is included for other container hosts.
+Two-device rooms need the small Python room API. [Render](https://render.com)
+hosts it, plus the whole site, on a free permanent `*.onrender.com` address with
+`render.yaml`.
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/garypinili-hue/gameofthegenerals)
+
+Expected backend: <https://gameofthegenerals.onrender.com>. The Pages build
+detects `github.io` and calls that API for rooms. The free instance sleeps after
+inactivity, so the first room action can take about a minute to wake. A
+`Dockerfile` is included for other container hosts.

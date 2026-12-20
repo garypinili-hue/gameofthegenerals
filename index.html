@@ -110,8 +110,8 @@
                 <span class="turn-sub">to move</span>
               </div>
               <div class="tally">
-                <span class="tally-item tally--south"><b id="countSouth">21</b> South</span>
-                <span class="tally-item tally--north"><b id="countNorth">21</b> North</span>
+                <span class="tally-item tally--south"><b id="countSouth">21</b> <span id="tallySouth">South</span></span>
+                <span class="tally-item tally--north"><b id="countNorth">21</b> <span id="tallyNorth">North</span></span>
               </div>
             </div>
             <div class="deploy-bar" id="deployBar" hidden>
@@ -171,6 +171,21 @@
                 <button class="btn btn--ghost btn--sm" id="copyRoomLink" type="button">Copy link</button>
                 <button class="btn btn--ghost btn--sm" id="leaveRoom" type="button">Leave</button>
               </div>
+            </div>
+
+            <div class="panel panel--names">
+              <h3>Commanders</h3>
+              <div class="name-fields">
+                <label class="name-field name-field--south">
+                  <span class="name-side">South</span>
+                  <input id="nameSouth" type="text" maxlength="18" autocomplete="off" spellcheck="false" aria-label="South commander name">
+                </label>
+                <label class="name-field name-field--north">
+                  <span class="name-side">North</span>
+                  <input id="nameNorth" type="text" maxlength="18" autocomplete="off" spellcheck="false" aria-label="North commander name">
+                </label>
+              </div>
+              <p class="name-hint" id="nameHint">Names appear in the turn banner, the log and the final result.</p>
             </div>
 
             <div class="panel">
@@ -398,35 +413,6 @@
       <p class="foot-note">A fan-made tribute. <em>Game of the Generals</em> was created by Sofronio H. Pasola Jr. in 1970. No affiliation with the designer or publishers.</p>
     </div>
   </footer>
-
-  <div class="overlay battle-overlay" id="battleOverlay" hidden>
-    <div class="battle-card" role="dialog" aria-modal="true" aria-labelledby="battleTitle">
-      <p class="battle-kicker" id="battleSquare">Challenge</p>
-      <h2 class="battle-title" id="battleTitle">Rank comparison</h2>
-      <div class="duel">
-        <div class="duel-side" id="duelA">
-          <span class="duel-tag">Attacker</span>
-          <div class="duel-piece">
-            <span class="duel-icon" aria-hidden="true"></span>
-            <span class="name"></span>
-            <span class="duel-stamp" aria-hidden="true">OUT</span>
-          </div>
-        </div>
-        <span class="vs">vs</span>
-        <span class="clash" aria-hidden="true"></span>
-        <div class="duel-side" id="duelB">
-          <span class="duel-tag">Defender</span>
-          <div class="duel-piece">
-            <span class="duel-icon" aria-hidden="true"></span>
-            <span class="name"></span>
-            <span class="duel-stamp" aria-hidden="true">OUT</span>
-          </div>
-        </div>
-      </div>
-      <p class="battle-result" id="battleResult"></p>
-      <button class="btn btn--brass is-hidden" id="battleContinue" type="button">Continue</button>
-    </div>
-  </div>
 
   <div class="overlay pass-overlay" id="passOverlay" hidden>
     <div class="pass-card" role="dialog" aria-modal="true" aria-labelledby="passTitle">

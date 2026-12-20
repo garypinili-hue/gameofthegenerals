@@ -68,6 +68,11 @@ def side_name(side):
     return "Army of the South" if side == SOUTH else "Army of the North"
 
 
+def clean_name(value):
+    text = " ".join(str(value or "").split())[:18]
+    return text or None
+
+
 def square_name(row, col):
     return f"{FILES[col]}{ROWS - row}"
 
@@ -162,11 +167,12 @@ class Room:
         self.last_active = time.time()
         self.phase = "setup"
         self.ready = {SOUTH: False, NORTH: False}
+        self.names = {SOUTH: "South", NORTH: "North"}
         self.board = new_board()
         self.turn = SOUTH
         self.over = False
         self.winner = None
-        self.log = [{"side": "system", "text": "Deployment. Army of the South arranges its line first."}]
+        self.log = [{"side": "system", "text": f"Deployment. {self.names[SOUTH]} arranges its line first."}]
         self.last_move = None
         self.battle = None
         self.battle_version = 0
@@ -184,6 +190,14 @@ class Room:
 
     def players(self):
         return {"south": SOUTH in self.tokens, "north": NORTH in self.tokens}
+
+    def display_name(self, side):
+        return self.names.get(side) or side_name(side)
+
+    def set_name(self, side, name):
+        value = clean_name(name)
+        if value:
+            self.names[side] = value
 
     def view(self, side):
         board = []
@@ -215,6 +229,7 @@ class Room:
             "battleVersion": self.battle_version,
             "version": self.version,
             "players": self.players(),
+            "names": {SOUTH: self.names[SOUTH], NORTH: self.names[NORTH]},
         }
 
     def bump(self):
@@ -253,13 +268,13 @@ class Room:
         if self.phase != "setup" or self.ready[side]:
             return
         self.ready[side] = True
-        self.log.append({"side": "system", "text": f"{side_name(side)} has set its line."})
+        self.log.append({"side": "system", "text": f"{self.display_name(side)} has set its line."})
         if self.ready[SOUTH] and self.ready[NORTH]:
             self.phase = "play"
             self.turn = SOUTH
             self.log.append({
                 "side": "system",
-                "text": "Both lines are set. Army of the South opens the war.",
+                "text": f"Both lines are set. {self.display_name(SOUTH)} opens the war.",
             })
 
     # -- game ----------------------------------------------------
@@ -267,7 +282,7 @@ class Room:
         self.over = True
         self.winner = winner
         if winner:
-            self.log.append({"side": "system", "text": f"{side_name(winner)} wins \u2014 {reason}."})
+            self.log.append({"side": "system", "text": f"{self.display_name(winner)} wins \u2014 {reason}."})
         else:
             self.log.append({"side": "system", "text": f"Draw \u2014 {reason}."})
 
@@ -277,7 +292,7 @@ class Room:
         if not has_moves(self.board, nxt):
             self.log.append({
                 "side": "system",
-                "text": f"{side_name(nxt)} has no legal orders. The turn passes.",
+                "text": f"{self.display_name(nxt)} has no legal orders. The turn passes.",
             })
             back = other(nxt)
             if not has_moves(self.board, back):
@@ -325,6 +340,8 @@ class Room:
             "attacker": {"side": attacker["side"]},
             "defender": {"side": defender["side"]},
             "outcome": outcome,
+            "from": [fr, fc],
+            "to": [tr, tc],
             "square": square_name(tr, tc),
             "summary": summary,
         }
@@ -343,7 +360,7 @@ class Room:
     def resign(self, side):
         self.battle = None
         self.battle_version = 0
-        self.finish(other(side), f"{'South' if side == SOUTH else 'North'} resigned")
+        self.finish(other(side), f"{self.display_name(side)} resigned")
 
     def rematch(self):
         self.phase = "setup"
@@ -474,6 +491,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.handle_resign(code, body)
             if action == "rematch":
                 return self.handle_rematch(code, body)
+            if action == "name":
+                return self.handle_name(code, body)
         self.send_json({"error": "Not found"}, 404)
 
     # -- handlers ------------------------------------------------
@@ -615,6 +634,19 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "That square holds your own piece."}, 400)
 
             room.move(side, fr, fc, tr, tc)
+            room.bump()
+            payload = room.view(side)
+        self.send_json(payload)
+
+    def handle_name(self, code, body):
+        room = self.get_room(code)
+        if not room:
+            return self.send_json({"error": "Room not found."}, 404)
+        side = room.side_for(body.get("token"))
+        if not side:
+            return self.send_json({"error": "Not a player in this room."}, 403)
+        with room.condition:
+            room.set_name(side, body.get("name"))
             room.bump()
             payload = room.view(side)
         self.send_json(payload)
