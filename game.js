@@ -66,6 +66,10 @@
     ? window.SALPAKAN_API
     : (location.hostname.endsWith('github.io') ? 'https://gameofthegenerals.onrender.com' : '');
 
+  if (API_BASE) {
+    fetch(`${API_BASE}/`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+  }
+
   const BACK_MARK = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><path d="${starPath(12, 12, 7.6)}"/></svg>`;
 
   const ARMY = [
