@@ -62,6 +62,10 @@
   })();
 
   const insignia = (key) => INSIGNIA[key] || '';
+  const API_BASE = window.SALPAKAN_API !== undefined
+    ? window.SALPAKAN_API
+    : (location.hostname.endsWith('github.io') ? 'https://gameofthegenerals.onrender.com' : '');
+
   const BACK_MARK = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><path d="${starPath(12, 12, 7.6)}"/></svg>`;
 
   const ARMY = [
@@ -1109,7 +1113,7 @@
       const controller = new AbortController();
       remote.abort = controller;
       try {
-        const url = `/api/rooms/${remote.code}/state?since=${remote.version}` +
+        const url = `${API_BASE}/api/rooms/${remote.code}/state?since=${remote.version}` +
           `&token=${encodeURIComponent(remote.token)}`;
         const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
         if (!remote.active) return;
@@ -1149,7 +1153,7 @@
     state.notice = '';
     render();
     try {
-      const res = await fetch(`/api/rooms/${remote.code}/move`, {
+      const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/move`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: remote.token, from: [sr, sc], to: [tr, tc] })
@@ -1188,7 +1192,7 @@
   }
 
   async function postPlacement(placement, seq, apply = true) {
-    const res = await fetch(`/api/rooms/${remote.code}/setup`, {
+    const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/setup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: remote.token, placement })
@@ -1226,7 +1230,7 @@
     saveChain = saveChain.then(() => postPlacement(placement, seq, false)).catch(() => {});
     await saveChain;
     try {
-      const res = await fetch(`/api/rooms/${remote.code}/ready`, {
+      const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/ready`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: remote.token })
@@ -1247,7 +1251,7 @@
   async function remoteAction(action) {
     if (!remote.active) return;
     try {
-      const res = await fetch(`/api/rooms/${remote.code}/${action}`, {
+      const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: remote.token })
@@ -1362,7 +1366,7 @@
     createBtn.disabled = true;
     lobbyStatus.textContent = 'Opening a room\u2026';
     try {
-      const res = await fetch('/api/rooms', { method: 'POST' });
+      const res = await fetch(`${API_BASE}/api/rooms`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not open a room.');
       await enterRoom(data.code, data.token, data.side, data.state);
@@ -1384,7 +1388,7 @@
     lobbyStatus.textContent = `Joining room ${code}\u2026`;
     const saved = readRoomToken(code);
     try {
-      const res = await fetch(`/api/rooms/${code}/join`, {
+      const res = await fetch(`${API_BASE}/api/rooms/${code}/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(saved ? { token: saved } : {})
@@ -1419,14 +1423,14 @@
 
     try {
       if (saved) {
-        const res = await fetch(`/api/rooms/${code}/state?since=0&token=${encodeURIComponent(saved)}`, { cache: 'no-store' });
+        const res = await fetch(`${API_BASE}/api/rooms/${code}/state?since=0&token=${encodeURIComponent(saved)}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           await enterRoom(code, saved, data.you, data);
           return;
         }
       }
-      const res = await fetch(`/api/rooms/${code}/join`, {
+      const res = await fetch(`${API_BASE}/api/rooms/${code}/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}'

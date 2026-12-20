@@ -68,3 +68,15 @@ army, redacts enemy ranks as usual, and only flips to `phase: 'play'` when both 
   tiles, verdict tags, stains toggle, split), `api_test.py` and `test_server.py` (room API and
   engine, including wins), `remote_test.js` (two browsers, deployment, battle, stains, reload).
 - No dependencies and no build step; fonts come from Google Fonts with system fallbacks.
+
+## Deployment
+
+- `render.yaml` runs the single Python process on Render's free web plan; it serves the site and the
+  room API on one origin. `Dockerfile` covers other container hosts.
+- The static site is also published on GitHub Pages (`garypinili-hue.github.io/gameofthegenerals`).
+  `game.js` detects a `github.io` host and points the room API at the Render service; local and Render
+  origins use same-origin requests. Override with `window.SALPAKAN_API`.
+- The room API sends `Access-Control-Allow-Origin: *` and answers `OPTIONS` so the Pages frontend can
+  use it. Only the site files are served; source, docs, and deploy files are not.
+- Free Render instances sleep after inactivity; the first room request can take about a minute.
+

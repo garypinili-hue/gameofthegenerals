@@ -397,6 +397,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
@@ -432,6 +433,14 @@ class Handler(SimpleHTTPRequestHandler):
         if len(parts) == 4 and parts[1] == "rooms" and parts[3] == "state":
             return self.handle_state(parts[2], query)
         self.send_json({"error": "Not found"}, 404)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
 
     def do_HEAD(self):
         if urlparse(self.path).path not in PUBLIC_PATHS:
