@@ -2,7 +2,9 @@
 
 A playable 9×8 hidden-rank Filipino war game. Pass-and-play on one device, or
 two-device rooms with a four-character code and a server-refereed board.
-Battles play out on the board itself, and both commanders can set their names.
+Battles play out on the board itself, both commanders can set their names, and
+each player can keep private rank guesses on enemy pieces. In two-device play the
+board rotates so your army is always at the bottom.
 
 ## Run locally
 

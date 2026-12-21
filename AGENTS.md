@@ -23,6 +23,16 @@ one-device game, but the "2 devices" mode needs `server.py`.
   enters the code. Moves post to `server.py`, which referees and returns a per-player view with
   the opponent's ranks stripped. Browsers poll for changes with a 20-second long poll.
 
+## Remote board orientation
+
+- `isFlipped()` is true only in remote play when `remote.side === NORTH`. `renderBoard()` walks
+  display rows/columns and maps each back to authoritative `data-r` / `data-c` values, so clicks,
+  legal moves, setup swaps and server payloads always use the fixed south/north coordinates.
+- The file strip is reversed for a flipped board, the first display column carries the rank labels,
+  and `displaySquareName()` / `orientText()` translate square names for labels, aria text and the
+  arbiter log. The battle lunge vector is also inverted so a north player's attacker still moves
+  toward the enemy. Local hot-seat keeps the fixed South-at-bottom view.
+
 ## Commander names
 
 - Local names live in `state.names` and `localStorage["gg.names"]`; the Commander panel edits both.
@@ -49,6 +59,18 @@ army, redacts enemy ranks as usual, and only flips to `phase: 'play'` when both 
 - Spy beats every officer but loses to a private; a private loses to everything except the spy and the flag.
 - Flag loses every challenge. Win by capturing the enemy flag or marching your own flag to the far edge.
 
+## Private intel (guesses)
+
+- `state.guesses` holds a separate `{ "r,c": rank }` map for each side. `guessMode` is a board
+  tool; tapping an enemy piece opens `#guessBar`, where the player chooses a rank to save, edit or
+  remove. The marker is a small `?ABBR` tag on the enemy piece.
+- Local play shows only the active side's guesses; the other side's notes stay hidden.
+- Remote guesses live in `Room.guesses`. `POST /api/rooms/<code>/guess` accepts
+  `{token, row, col, rank}` (rank `null` removes); the room view includes only the caller's map.
+  Never add the opponent's guesses to a view.
+- `shift_guesses()` in `Room.move` and `shiftGuesses()` in the local engine move a note with its
+  piece and drop notes on captured pieces. Rematch clears all notes.
+
 ## Board and battle dressing
 
 - The board is a top-down plains field: layered grass/dirt gradients plus grain on `.board`, a
@@ -56,8 +78,10 @@ army, redacts enemy ranks as usual, and only flips to `phase: 'play'` when both 
   a dashed front line at the zone edges, and grass tufts/pebbles on the neutral rows are CSS
   only. The board keeps `aspect-ratio: 9 / 8`; check square tiles after changing piece fonts.
 - Pieces render an SVG insignia above the rank word (`insignia()` / `.piece-icon`, `.piece-name`).
-  Insignia sizes use container queries against the square; check the smallest phone layout after
-  changing width or padding.
+  The name contains a full span and an abbreviation span; the full word shows on desktop and the
+  compact abbreviation (PVT, SGT, 5★, …) takes over below 720px so labels never clip. Insignia sizes
+  use container queries against the square; check the smallest phone layout after changing width or
+  padding.
 - Challenges play out on the board (`playBout()`), not in a modal. The attacker lunges, the
   defender braces, a spark/ring flashes at the target, and the loser fades before the server or
   local board applies the outcome. The battle payload carries `from`/`to` so remote clients can

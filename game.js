@@ -104,6 +104,13 @@
   const undoBtn = $('#undo');
   const nameSouthInput = $('#nameSouth');
   const nameNorthInput = $('#nameNorth');
+  const guessModeBtn = $('#guessMode');
+  const guessBar = $('#guessBar');
+  const guessTargetLabel = $('#guessTargetLabel');
+  const guessRankSelect = $('#guessRank');
+  const guessSaveBtn = $('#guessSave');
+  const guessRemoveBtn = $('#guessRemove');
+  const guessCloseBtn = $('#guessClose');
   const tallySouth = $('#tallySouth');
   const tallyNorth = $('#tallyNorth');
   const nameHint = $('#nameHint');
@@ -146,6 +153,9 @@
     mode: MODE_LOCAL,
     mySide: SOUTH,
     names: loadNames(),
+    guesses: { south: {}, north: {} },
+    guessMode: false,
+    guessTarget: null,
     phase: 'setup',
     setupSide: SOUTH,
     ready: { south: false, north: false },
@@ -181,6 +191,16 @@
   const sideName = (side) => state.names[side] || (side === SOUTH ? 'South' : 'North');
   const sideShort = (side) => sideName(side);
   const squareName = (r, c) => `${FILES[c]}${ROWS - r}`;
+  const isFlipped = () => state.mode === MODE_REMOTE && remote.side === NORTH;
+  const displaySquareName = (r, c) => (isFlipped() ? `${FILES[COLS - 1 - c]}${r + 1}` : squareName(r, c));
+  function orientText(text) {
+    if (!isFlipped()) return text;
+    return text.replace(/\b([A-I])([1-8])\b/g, (match, file, rank) => {
+      const c = FILES.indexOf(file);
+      const r = ROWS - Number(rank);
+      return `${FILES[COLS - 1 - c]}${r + 1}`;
+    });
+  }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   function cleanName(value) {
@@ -272,6 +292,9 @@
     state.busy = false;
     state.bouting = false;
     state.notice = '';
+    state.guesses = { south: {}, north: {} };
+    state.guessMode = false;
+    state.guessTarget = null;
     addLog('system', `Deployment. ${sideName(SOUTH)} arranges its line first.`);
     hidePass();
     setPhaseUI();
@@ -501,6 +524,21 @@
     return side === SOUTH ? row === 0 : row === ROWS - 1;
   }
 
+  function shiftGuesses(fr, fc, tr, tc, attackerMoves, attackerRemoved, defenderRemoved) {
+    const src = `${fr},${fc}`;
+    const dst = `${tr},${tc}`;
+    for (const side of [SOUTH, NORTH]) {
+      const notes = state.guesses[side] || (state.guesses[side] = {});
+      if (Object.prototype.hasOwnProperty.call(notes, src)) {
+        const rank = notes[src];
+        delete notes[src];
+        if (attackerMoves) notes[dst] = rank;
+        else if (!attackerRemoved) notes[src] = rank;
+      }
+      if (defenderRemoved) delete notes[dst];
+    }
+  }
+
   /* ------------------------------------------------------------
      Turn flow
      ------------------------------------------------------------ */
@@ -519,6 +557,7 @@
     if (!defender) {
       state.board[tr][tc] = attacker;
       state.board[sr][sc] = null;
+      shiftGuesses(sr, sc, tr, tc, true, false, false);
       state.lastMove = { from: [sr, sc], to: [tr, tc] };
       addLog(attacker.side, `A piece advances ${squareName(sr, sc)} \u2192 ${squareName(tr, tc)}.`);
 
@@ -550,6 +589,7 @@
       state.board[tr][tc] = attacker;
       state.board[sr][sc] = null;
     }
+    shiftGuesses(sr, sc, tr, tc, !attackerDies && defenderDies, attackerDies, defenderDies);
 
     addLog(attacker.side, battleVerdict(outcome));
     state.busy = false;
@@ -576,6 +616,8 @@
     const next = other(state.turn);
     state.turn = next;
     state.selected = null;
+    state.guessMode = false;
+    state.guessTarget = null;
 
     if (!hasMoves(next)) {
       addLog('system', `${sideName(next)} has no legal orders. The turn passes.`);
@@ -612,8 +654,10 @@
   function render() {
     setPhaseUI();
     renderBoard();
+    buildFiles(isFlipped());
     renderStatus();
     renderNames();
+    renderGuessBar();
     renderLog();
     undoBtn.disabled = state.over || state.history.length === 0 || state.busy;
   }
@@ -636,9 +680,12 @@
       ? [focused.dataset.r, focused.dataset.c]
       : null;
     const frag = document.createDocumentFragment();
+    const flip = isFlipped();
 
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
+    for (let dr = 0; dr < ROWS; dr++) {
+      for (let dc = 0; dc < COLS; dc++) {
+        const r = flip ? ROWS - 1 - dr : dr;
+        const c = flip ? COLS - 1 - dc : dc;
         const piece = state.board[r][c];
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -663,11 +710,15 @@
           btn.classList.add(piece ? 'capture' : 'move');
         }
 
-        if (c === 0) {
+        if (dc === 0) {
           const coord = document.createElement('span');
           coord.className = 'coord';
           coord.textContent = String(ROWS - r);
           btn.appendChild(coord);
+        }
+
+        if (state.guessTarget && state.guessTarget[0] === r && state.guessTarget[1] === c) {
+          btn.classList.add('is-guess-target');
         }
 
         if (piece) {
@@ -681,7 +732,13 @@
             icon.innerHTML = insignia(piece.rank);
             const name = document.createElement('span');
             name.className = 'piece-name';
-            name.textContent = info.short;
+            const full = document.createElement('span');
+            full.className = 'piece-name-full';
+            full.textContent = info.short;
+            const abbr = document.createElement('span');
+            abbr.className = 'piece-name-abbr';
+            abbr.textContent = info.abbr;
+            name.append(full, abbr);
             el.append(icon, name);
             el.title = info.name;
           } else {
@@ -700,10 +757,17 @@
               el.appendChild(stain);
             }
           }
+          const note = piece.side !== side ? (state.guesses[side] || {})[`${r},${c}`] : null;
+          if (note) {
+            const tag = document.createElement('span');
+            tag.className = 'guess-tag';
+            tag.textContent = `?${RANKS[note].abbr}`;
+            el.appendChild(tag);
+          }
           btn.appendChild(el);
         }
 
-        let label = `${squareName(r, c)}. `;
+        let label = `${displaySquareName(r, c)}. `;
         if (piece) {
           const info = piece.rank ? RANKS[piece.rank] : null;
           const visible = Boolean(info) && (state.over || state.arbiter || piece.side === side);
@@ -716,6 +780,8 @@
         if (!setup && moveSet.has(`${r},${c}`)) label += piece ? '. Capture available' : '. Move available';
         if (setup && setupTarget(r, c)) label += piece ? '. Swap with selected' : '. Move selected here';
         if (piece && piece.wins) label += `. ${piece.wins} bout ${piece.wins === 1 ? 'win' : 'wins'}`;
+        const note = piece && piece.side !== side ? (state.guesses[side] || {})[`${r},${c}`] : null;
+        if (note) label += `. Your private guess: ${RANKS[note].name}`;
         btn.setAttribute('aria-label', label);
         frag.appendChild(btn);
       }
@@ -726,6 +792,108 @@
     if (focusSquare) {
       boardEl.querySelector(`.sq[data-r="${focusSquare[0]}"][data-c="${focusSquare[1]}"]`)
         ?.focus({ preventScroll: true });
+    }
+  }
+
+  function renderGuessBar() {
+    if (!guessModeBtn) return;
+    const play = state.phase === 'play' && !state.over;
+    guessModeBtn.disabled = !play;
+    guessModeBtn.classList.toggle('is-active', state.guessMode);
+    guessModeBtn.setAttribute('aria-pressed', state.guessMode ? 'true' : 'false');
+    guessModeBtn.textContent = state.guessMode ? 'Guess mode: on' : 'Mark guesses';
+
+    let target = state.guessTarget;
+    if (target) {
+      const [r, c] = target;
+      const piece = state.board[r] ? state.board[r][c] : null;
+      if (!play || !piece || piece.side === activeSide()) {
+        target = null;
+        state.guessTarget = null;
+      }
+    }
+    if (!target) {
+      guessBar.hidden = true;
+      return;
+    }
+    const [r, c] = target;
+    const side = activeSide();
+    const existing = (state.guesses[side] || {})[`${r},${c}`] || '';
+    guessTargetLabel.textContent = `${displaySquareName(r, c)} — enemy piece`;
+    guessRankSelect.value = existing;
+    guessSaveBtn.disabled = !guessRankSelect.value;
+    guessRemoveBtn.hidden = !existing;
+    guessBar.hidden = false;
+  }
+
+  function buildGuessOptions() {
+    const frag = document.createDocumentFragment();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose rank';
+    frag.appendChild(placeholder);
+    Object.keys(RANKS).forEach((key) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = `${RANKS[key].name} (${RANKS[key].abbr})`;
+      frag.appendChild(opt);
+    });
+    guessRankSelect.replaceChildren(frag);
+  }
+
+  function toggleGuessMode() {
+    if (state.phase !== 'play') return;
+    state.guessMode = !state.guessMode;
+    state.guessTarget = null;
+    state.selected = null;
+    state.notice = '';
+    render();
+  }
+
+  function setLocalGuess(r, c, rank) {
+    const side = activeSide();
+    const piece = state.board[r] ? state.board[r][c] : null;
+    if (state.phase !== 'play' || !piece || piece.side === side) return;
+    if (!state.guesses[side]) state.guesses[side] = {};
+    const key = `${r},${c}`;
+    if (rank) state.guesses[side][key] = rank;
+    else delete state.guesses[side][key];
+    state.guessTarget = null;
+    render();
+  }
+
+  async function saveRemoteGuess(r, c, rank) {
+    if (!remote.active) return;
+    state.notice = '';
+    try {
+      const res = await fetch(`${API_BASE}/api/rooms/${remote.code}/guess`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: remote.token, row: r, col: c, rank })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        state.notice = data.error || 'Could not save the note.';
+        state.guessTarget = null;
+        render();
+        return;
+      }
+      state.guessTarget = null;
+      await applyRemote(data, false);
+    } catch (err) {
+      state.notice = 'Could not reach the room server.';
+      render();
+    }
+  }
+
+  function saveGuess(rank) {
+    const target = state.guessTarget;
+    if (!target) return;
+    const [r, c] = target;
+    if (state.mode === MODE_REMOTE) {
+      saveRemoteGuess(r, c, rank);
+    } else {
+      setLocalGuess(r, c, rank);
     }
   }
 
@@ -778,6 +946,10 @@
         hintEl.textContent = 'The arbiter is resolving the challenge\u2026';
       } else if (state.busy) {
         hintEl.textContent = 'Sending your order\u2026';
+      } else if (state.guessMode) {
+        hintEl.textContent = state.guessTarget
+          ? 'Choose a rank for your private note, then Save.'
+          : 'Guess mode \u2014 tap an enemy piece to leave a private rank note.';
       } else if (state.turn !== state.mySide) {
         hintEl.textContent = 'Waiting for your opponent to move\u2026';
       } else if (state.selected) {
@@ -794,6 +966,10 @@
       sub.textContent = 'to move';
       if (state.busy) {
         hintEl.textContent = 'The arbiter is resolving a challenge\u2026';
+      } else if (state.guessMode) {
+        hintEl.textContent = state.guessTarget
+          ? 'Choose a rank for your private note, then Save.'
+          : 'Guess mode \u2014 tap an enemy piece to leave a private rank note.';
       } else if (state.selected) {
         const [r, c] = state.selected;
         const piece = state.board[r][c];
@@ -834,7 +1010,7 @@
       const tag = document.createElement('b');
       tag.textContent = entry.side === 'system' ? 'ARB ' : `${entry.side === SOUTH ? 'S' : 'N'} `;
       li.appendChild(tag);
-      li.appendChild(document.createTextNode(entry.text));
+      li.appendChild(document.createTextNode(orientText(entry.text)));
       logEl.appendChild(li);
     }
   }
@@ -851,6 +1027,18 @@
 
     if (state.phase === 'setup') {
       onSetupClick(r, c, piece);
+      return;
+    }
+
+    if (state.guessMode) {
+      if (piece && piece.side !== activeSide()) {
+        state.guessTarget = [r, c];
+        state.selected = null;
+        state.notice = '';
+      } else {
+        state.guessTarget = null;
+      }
+      render();
       return;
     }
 
@@ -906,8 +1094,9 @@
     if (!aEl || !dEl || fr == null || tr == null) return Promise.resolve();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
 
-    const dx = tc - fc;
-    const dy = tr - fr;
+    const flip = isFlipped() ? -1 : 1;
+    const dx = (tc - fc) * flip;
+    const dy = (tr - fr) * flip;
     for (const el of [aEl, dEl]) {
       el.style.setProperty('--bx', dx);
       el.style.setProperty('--by', dy);
@@ -1127,6 +1316,11 @@
 
     const after = () => {
       state.board = data.board.map((row) => row.map((p) => (p ? { side: p.side, rank: p.rank, wins: p.wins || 0 } : null)));
+      if (remote.side) {
+        state.guesses[remote.side] = data.guesses ? { ...data.guesses } : {};
+        state.guesses[other(remote.side)] = {};
+      }
+      state.guessTarget = null;
       state.phase = data.phase === 'setup' ? 'setup' : 'play';
       if (state.phase === 'setup') remote.lastBattleVersion = 0;
       state.ready = data.ready ? { ...data.ready } : { south: true, north: true };
@@ -1377,6 +1571,9 @@
     resetRemote();
     state.mode = MODE_REMOTE;
     state.phase = 'setup';
+    state.guesses = { south: {}, north: {} };
+    state.guessMode = false;
+    state.guessTarget = null;
     state.ready = { south: false, north: false };
     state.selected = null;
     state.busy = false;
@@ -1396,6 +1593,9 @@
   function leaveRoom() {
     resetRemote();
     state.phase = 'setup';
+    state.guesses = { south: {}, north: {} };
+    state.guessMode = false;
+    state.guessTarget = null;
     state.ready = { south: false, north: false };
     state.selected = null;
     state.busy = false;
@@ -1548,7 +1748,11 @@
       over: state.over,
       winner: state.winner,
       log: state.log.map((e) => ({ ...e })),
-      lastMove: state.lastMove ? { from: [...state.lastMove.from], to: [...state.lastMove.to] } : null
+      lastMove: state.lastMove ? { from: [...state.lastMove.from], to: [...state.lastMove.to] } : null,
+      guesses: {
+        south: { ...state.guesses.south },
+        north: { ...state.guesses.north }
+      }
     });
     if (state.history.length > 120) state.history.shift();
   }
@@ -1562,6 +1766,7 @@
     state.winner = snap.winner;
     state.log = snap.log;
     state.lastMove = snap.lastMove;
+    if (snap.guesses) state.guesses = { south: { ...snap.guesses.south }, north: { ...snap.guesses.north } };
     state.selected = null;
     state.busy = false;
     passOverlay.hidden = true;
@@ -1684,9 +1889,10 @@
     host.replaceChildren(frag);
   }
 
-  function buildFiles() {
+  function buildFiles(flip) {
     const frag = document.createDocumentFragment();
-    FILES.forEach((letter) => {
+    const letters = flip ? [...FILES].reverse() : FILES;
+    letters.forEach((letter) => {
       const span = document.createElement('span');
       span.textContent = letter;
       frag.appendChild(span);
@@ -1734,9 +1940,23 @@
     applyName(NORTH, nameNorthInput.value, state.mode === MODE_REMOTE);
   });
 
+  guessModeBtn.addEventListener('click', toggleGuessMode);
+  guessRankSelect.addEventListener('change', () => {
+    guessSaveBtn.disabled = !guessRankSelect.value;
+  });
+  guessSaveBtn.addEventListener('click', () => {
+    if (guessRankSelect.value) saveGuess(guessRankSelect.value);
+  });
+  guessRemoveBtn.addEventListener('click', () => saveGuess(null));
+  guessCloseBtn.addEventListener('click', () => {
+    state.guessTarget = null;
+    render();
+  });
+
   /* ------------------------------------------------------------
      Boot
      ------------------------------------------------------------ */
+  buildGuessOptions();
   buildHeroBoard();
   buildLadder();
   buildFiles();

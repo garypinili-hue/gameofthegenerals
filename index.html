@@ -129,6 +129,24 @@
               <div class="files" id="files" aria-hidden="true"></div>
             </div>
             <p class="board-hint" id="boardHint">Select one of your pieces, then a highlighted square.</p>
+            <div class="board-tools play-only">
+              <button class="btn btn--ghost btn--sm" id="guessMode" type="button" aria-pressed="false">Mark guesses</button>
+              <span class="guess-help">Private rank notes on enemy pieces. Only you see them.</span>
+            </div>
+            <div class="guess-bar play-only" id="guessBar" hidden>
+              <div class="guess-bar-copy">
+                <span class="guess-kicker">Private intel</span>
+                <b id="guessTargetLabel">&mdash;</b>
+              </div>
+              <div class="guess-bar-actions">
+                <select id="guessRank" aria-label="Guessed rank">
+                  <option value="">Choose rank</option>
+                </select>
+                <button class="btn btn--brass btn--sm" id="guessSave" type="button">Save</button>
+                <button class="btn btn--ghost btn--sm" id="guessRemove" type="button">Remove</button>
+                <button class="btn btn--ghost btn--sm" id="guessClose" type="button">Close</button>
+              </div>
+            </div>
           </div>
 
           <div class="lobby-card reveal" id="lobbyCard">

@@ -2024,3 +2024,114 @@ body {
     radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, .2), transparent 46%),
     linear-gradient(155deg, #4d749a 0%, #2d4d6e 55%, #172f45 100%);
 }
+
+/* Private guesses ------------------------------------------- */
+.board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem .8rem;
+  margin-top: .75rem;
+}
+.board-tools .btn.is-active {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--ink);
+}
+.guess-help {
+  font-family: var(--font-mono);
+  font-size: .58rem;
+  line-height: 1.5;
+  color: rgba(35, 39, 26, .72);
+}
+.guess-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  margin-top: .8rem;
+  padding: .65rem .7rem;
+  background: rgba(201, 162, 74, .12);
+  border: 1px solid rgba(201, 162, 74, .4);
+  border-left: 3px solid var(--brass);
+}
+.guess-bar[hidden] { display: none; }
+.guess-bar-copy { display: flex; flex-direction: column; gap: .1rem; }
+.guess-kicker {
+  font-family: var(--font-mono);
+  font-size: .52rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.guess-bar-copy b {
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  color: var(--ink-text);
+}
+.guess-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.guess-bar select {
+  max-width: 10rem;
+  padding: .35rem .4rem;
+  background: var(--paper);
+  border: 1px solid rgba(35, 39, 26, .35);
+  border-radius: 3px;
+  color: var(--ink-text);
+  font-family: var(--font-mono);
+  font-size: .65rem;
+}
+.guess-bar select:focus {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
+.guess-tag {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 4;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: rgba(10, 12, 7, .86);
+  border: 1px solid rgba(201, 162, 74, .65);
+  color: #f4e3b0;
+  font-family: var(--font-mono);
+  font-size: clamp(4px, 1.05cqi, 7px);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sq.is-guess-target {
+  box-shadow:
+    inset 0 0 0 3px rgba(201, 162, 74, .95),
+    inset 0 0 24px rgba(201, 162, 74, .35);
+}
+
+/* Compact piece labels on narrow boards --------------------- */
+.piece-name-full { white-space: nowrap; }
+.piece-name-abbr { display: none; white-space: nowrap; }
+@media (max-width: 720px) {
+  .piece-name-full { display: none; }
+  .piece-name-abbr { display: inline; }
+}
+
+/* Paper-surface buttons for the guess controls ---------------- */
+.board-tools .btn--ghost,
+.guess-bar .btn--ghost {
+  color: var(--ink-text);
+  border-color: rgba(35, 39, 26, .38);
+  background: rgba(255, 255, 255, .28);
+}
+.board-tools .btn--ghost:hover,
+.guess-bar .btn--ghost:hover {
+  border-color: var(--ink-text);
+  background: rgba(201, 162, 74, .2);
+}
+.guess-bar .btn--brass:disabled {
+  opacity: .55;
+}

@@ -176,6 +176,7 @@ class Room:
         self.last_move = None
         self.battle = None
         self.battle_version = 0
+        self.guesses = {SOUTH: {}, NORTH: {}}
         self.version = 1
 
     # -- helpers -------------------------------------------------
@@ -198,6 +199,39 @@ class Room:
         value = clean_name(name)
         if value:
             self.names[side] = value
+
+    def set_guess(self, side, row, col, rank):
+        if self.phase != "play":
+            return "Both armies must deploy first."
+        if self.over:
+            return "The game is over."
+        if not (0 <= row < ROWS and 0 <= col < COLS):
+            return "Bad square."
+        piece = self.board[row][col]
+        if not piece or piece["side"] == side:
+            return "Choose an enemy piece."
+        key = f"{row},{col}"
+        if rank is None:
+            self.guesses[side].pop(key, None)
+        elif isinstance(rank, str) and rank in RANKS:
+            self.guesses[side][key] = rank
+        else:
+            return "Unknown rank."
+        return None
+
+    def shift_guesses(self, fr, fc, tr, tc, attacker_moves, attacker_removed, defender_removed):
+        src = f"{fr},{fc}"
+        dst = f"{tr},{tc}"
+        for side in (SOUTH, NORTH):
+            notes = self.guesses[side]
+            if src in notes:
+                rank = notes.pop(src)
+                if attacker_moves:
+                    notes[dst] = rank
+                elif not attacker_removed:
+                    notes[src] = rank
+            if defender_removed:
+                notes.pop(dst, None)
 
     def view(self, side):
         board = []
@@ -230,6 +264,7 @@ class Room:
             "version": self.version,
             "players": self.players(),
             "names": {SOUTH: self.names[SOUTH], NORTH: self.names[NORTH]},
+            "guesses": dict(self.guesses[side]),
         }
 
     def bump(self):
@@ -309,6 +344,7 @@ class Room:
         if defender is None:
             self.board[tr][tc] = attacker
             self.board[fr][fc] = None
+            self.shift_guesses(fr, fc, tr, tc, True, False, False)
             self.last_move = {"from": [fr, fc], "to": [tr, tc]}
             self.log.append({
                 "side": side,
@@ -332,6 +368,7 @@ class Room:
         if not outcome["aDies"] and outcome["bDies"]:
             self.board[tr][tc] = attacker
             self.board[fr][fc] = None
+        self.shift_guesses(fr, fc, tr, tc, (not outcome["aDies"] and outcome["bDies"]), outcome["aDies"], outcome["bDies"])
         self.last_move = {"from": [fr, fc], "to": [tr, tc]}
 
         summary = battle_summary(attacker, defender, outcome)
@@ -373,6 +410,7 @@ class Room:
         self.last_move = None
         self.battle = None
         self.battle_version = 0
+        self.guesses = {SOUTH: {}, NORTH: {}}
 
 
 ROOMS = {}
@@ -489,6 +527,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.handle_move(code, body)
             if action == "resign":
                 return self.handle_resign(code, body)
+            if action == "guess":
+                return self.handle_guess(code, body)
             if action == "rematch":
                 return self.handle_rematch(code, body)
             if action == "name":
@@ -647,6 +687,30 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "Not a player in this room."}, 403)
         with room.condition:
             room.set_name(side, body.get("name"))
+            room.bump()
+            payload = room.view(side)
+        self.send_json(payload)
+
+    def handle_guess(self, code, body):
+        room = self.get_room(code)
+        if not room:
+            return self.send_json({"error": "Room not found."}, 404)
+        side = room.side_for(body.get("token"))
+        if not side:
+            return self.send_json({"error": "Not a player in this room."}, 403)
+        try:
+            row = int(body.get("row"))
+            col = int(body.get("col"))
+        except (TypeError, ValueError):
+            return self.send_json({"error": "Bad square."}, 400)
+        rank = body.get("rank")
+        if rank in ("", None):
+            rank = None
+        with room.condition:
+            error = room.set_guess(side, row, col, rank)
+            if error:
+                status = 409 if error in ("Both armies must deploy first.", "The game is over.") else 400
+                return self.send_json({"error": error}, status)
             room.bump()
             payload = room.view(side)
         self.send_json(payload)
